@@ -36,9 +36,45 @@ $recent_users = $conn->query("
     LIMIT 10
 ");
 
-$conn->close();
+// ─── RandaVerify Provider Wallet Balance ─────────────────────────────
+$randaWallet   = null;
+$randaBalance  = null;
+$randaCurrency = 'NGN';
 
-var_dump(function_exists('getRandaVerifyWalletBalance'));
+if (function_exists('getRandaVerifyWalletBalance')) {
+    $forceRefresh = isset($_GET['refresh_wallet']) && $_GET['refresh_wallet'] === '1';
+    $cacheKey     = 'randa_wallet_admin';
+
+    // 2-minute session cache (refresh button bypasses it)
+    if (
+        !$forceRefresh &&
+        isset($_SESSION[$cacheKey]) &&
+        (time() - $_SESSION[$cacheKey]['ts']) < 120
+    ) {
+        $randaWallet = $_SESSION[$cacheKey]['result'];
+    } else {
+        $randaWallet = getRandaVerifyWalletBalance($forceRefresh);
+        if ($randaWallet['status'] === 'success') {
+            $_SESSION[$cacheKey] = ['ts' => time(), 'result' => $randaWallet];
+        }
+    }
+
+    // Extract a numeric balance — the exact key is confirmed in Step 4
+    if ($randaWallet['status'] === 'success') {
+        $d = $randaWallet['data'];
+        $randaBalance  = $d['balance']
+                      ?? $d['wallet_balance']
+                      ?? $d['units']
+                      ?? $d['data']['balance']
+                      ?? null;
+        $randaCurrency = $d['currency']
+                      ?? $d['data']['currency']
+                      ?? 'NGN';
+    }
+}
+// ─────────────────────────────────────────────────────────────────────
+
+$conn->close();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -149,6 +185,62 @@ var_dump(function_exists('getRandaVerifyWalletBalance'));
         top: 20px;
         color: #00b4d8;
     }
+      /* ===== RandaVerify Provider Wallet Banner ===== */
+.provider-wallet-card {
+    background: linear-gradient(135deg, #0a1a2f 0%, #0d3b66 55%, #00b4d8 100%);
+    color: #e0f7ff;
+    border-radius: 16px;
+    padding: 24px 28px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+    box-shadow: 0 8px 28px rgba(0, 180, 216, 0.35);
+    border-left: 5px solid #00e5ff;
+}
+
+.provider-wallet-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #00e5ff;
+    margin-bottom: 4px;
+}
+
+.provider-wallet-balance {
+    font-size: 34px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+    line-height: 1.1;
+}
+
+.provider-wallet-meta {
+    font-size: 12px;
+    color: rgba(224, 247, 255, 0.75);
+    display: inline-block;
+    margin-top: 6px;
+}
+
+.provider-wallet-meta.text-warning { color: #ffd166 !important; }
+.provider-wallet-meta.text-danger  { color: #ff8a8a !important; }
+
+.provider-wallet-card .btn-light {
+    background: #ffffff;
+    color: #0a1a2f;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease;
+}
+.provider-wallet-card .btn-light:hover {
+    transform: translateY(-2px);
+    background: #e0f7ff;
+}
 
     /* ===== Scrollbar (optional, nice touch) ===== */
     ::-webkit-scrollbar { width: 10px; }
@@ -254,6 +346,48 @@ var_dump(function_exists('getRandaVerifyWalletBalance'));
                             </div>
                         </div>
                     </div>
+
+
+                    <!-- ─── RandaVerify Provider Wallet Banner ─────────────────────── -->
+<div class="provider-wallet-card">
+    <div>
+        <div class="provider-wallet-label">
+            <i class="fas fa-cloud"></i>&nbsp; RandaVerify Provider Wallet
+        </div>
+        <div class="provider-wallet-balance">
+            <?php if ($randaBalance !== null): ?>
+                <?= htmlspecialchars($randaCurrency) ?> <?= number_format((float)$randaBalance, 2) ?>
+            <?php else: ?>
+                — unavailable —
+            <?php endif; ?>
+        </div>
+
+        <?php if ($randaWallet && $randaWallet['status'] === 'success'): ?>
+            <small class="provider-wallet-meta">
+                Last checked: <?= date('d M Y, H:i:s') ?>
+            </small>
+        <?php elseif ($randaWallet && $randaWallet['status'] === 'require_password_change'): ?>
+            <small class="provider-wallet-meta text-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                RandaVerify password change pending — visit the verification page to set it.
+            </small>
+        <?php elseif ($randaWallet): ?>
+            <small class="provider-wallet-meta text-danger">
+                <i class="fas fa-times-circle"></i>
+                <?= htmlspecialchars($randaWallet['message'] ?? 'Unable to fetch balance') ?>
+                <?php if (!empty($randaWallet['http_code'])): ?>
+                    (HTTP <?= (int)$randaWallet['http_code'] ?>)
+                <?php endif; ?>
+            </small>
+        <?php endif; ?>
+    </div>
+
+    <a href="?refresh_wallet=1" class="btn btn-light btn-sm fw-bold">
+        <i class="fas fa-sync-alt"></i>&nbsp; Refresh Balance
+    </a>
+</div>
+<!-- ──────────────────────────────────────────────────────────────── -->
+
                     
                     <!-- Charts -->
                     <div class="row mt-4">
