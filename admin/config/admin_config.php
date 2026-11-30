@@ -55,7 +55,7 @@ function logAdminActivity($admin_id, $action, $description = null) {
 }
 
 // Database connection function
-/**
+
 function getDBConnection() {
     $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
     if ($conn->connect_error) {
@@ -63,7 +63,7 @@ function getDBConnection() {
     }
     return $conn;
 }
-*/
+
 
 
 ?>
