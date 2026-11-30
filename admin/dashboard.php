@@ -37,6 +37,8 @@ $recent_users = $conn->query("
 ");
 
 $conn->close();
+
+var_dump(function_exists('getRandaVerifyWalletBalance'));
 ?>
 <!DOCTYPE html>
 <html lang="en">
