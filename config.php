@@ -36,6 +36,7 @@ define('RANDAVERIFY_ENDPOINT_PHONE', '/verify-nin/phone');
 define('RANDAVERIFY_ENDPOINT_DEMO',  '/verify-nin/demography');
 define('RANDAVERIFY_ENDPOINT_LOGIN', '/login');
 define('RANDAVERIFY_ENDPOINT_CHPWD', '/change-password');
+define('RANDAVERIFY_ENDPOINT_WALLET_BALANCE', '/api/wallet/balance');
 
 // ─── Verification Costs ────────────────────────────────────────────
 define('NIN_COST',         100.00);
@@ -406,4 +407,60 @@ function mask_nin(?string $nin, int $keep = 0, int $trail = 4): string
     return substr($nin, 0, $keep)
          . str_repeat('•', $middle)
          . substr($nin, -$trail);
+}
+
+/**
+ * Fetch the RandaVerify provider wallet balance.
+ * Reuses the existing token cache; auto-refreshes on 401.
+ *
+ * @param bool $forceRefresh  Force a fresh login instead of using the cached token.
+ * @return array{status:string, message?:string, data?:array, http_code?:int}
+ */
+function getRandaVerifyWalletBalance($forceRefresh = false) {
+    $tokenResult = getRandaVerifyToken($forceRefresh);
+
+    // First-login: password change still pending on the provider side
+    if ($tokenResult['status'] === 'require_password_change') {
+        return [
+            'status'  => 'require_password_change',
+            'message' => 'RandaVerify admin password must be changed first.',
+        ];
+    }
+
+    if ($tokenResult['status'] !== 'success') {
+        return ['status' => 'error', 'message' => $tokenResult['message']];
+    }
+
+    // The API expects an empty JSON object {} — not an array []
+    $payload = new stdClass();
+
+    $response = _doRandaApiCall(
+        RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
+        $payload,
+        $tokenResult['token']
+    );
+
+    // Token expired mid-session → refresh once and retry
+    if (($response['http_code'] ?? 0) === 401) {
+        $refresh = getRandaVerifyToken(true);
+        if ($refresh['status'] === 'success') {
+            $response = _doRandaApiCall(
+                RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
+                $payload,
+                $refresh['token']
+            );
+        } else {
+            return ['status' => 'error', 'message' => 'Token refresh failed: ' . $refresh['message']];
+        }
+    }
+
+    if (isset($response['error'])) {
+        return [
+            'status'    => 'error',
+            'http_code' => $response['http_code'] ?? 0,
+            'message'   => $response['detail'] ?? 'Failed to fetch wallet balance.',
+        ];
+    }
+
+    return ['status' => 'success', 'data' => $response];
 }
