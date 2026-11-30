@@ -5,13 +5,13 @@ define('ADMIN_PATH', dirname(__DIR__));
 $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://';
 define('ADMIN_URL', getenv('ADMIN_URL') ?: $protocol . $_SERVER['HTTP_HOST'] . '/admin');
 
-// Database configuration
+/** Database configuration
 define('DB_HOST', getenv('MYSQL_HOST') ?: 'localhost');
 define('DB_USER', getenv('MYSQL_USER') ?: 'root');
 define('DB_PASS', getenv('MYSQL_PASSWORD') ?: '');
 define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');
 define('DB_PORT', getenv('MYSQL_PORT') ?: 3306);
-
+*/
 // Admin session timeout (30 minutes)
 define('ADMIN_TIMEOUT', 1800);
 
@@ -55,6 +55,7 @@ function logAdminActivity($admin_id, $action, $description = null) {
 }
 
 // Database connection function
+/**
 function getDBConnection() {
     $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
     if ($conn->connect_error) {
@@ -62,7 +63,7 @@ function getDBConnection() {
     }
     return $conn;
 }
-
+*/
 
 
 ?>
