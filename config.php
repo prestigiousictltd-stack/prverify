@@ -36,7 +36,7 @@ define('RANDAVERIFY_ENDPOINT_PHONE', '/verify-nin/phone');
 define('RANDAVERIFY_ENDPOINT_DEMO',  '/verify-nin/demography');
 define('RANDAVERIFY_ENDPOINT_LOGIN', '/login');
 define('RANDAVERIFY_ENDPOINT_CHPWD', '/change-password');
-define('RANDAVERIFY_ENDPOINT_WALLET_BALANCE', '/api/wallet/balance');
+define('RANDAVERIFY_ENDPOINT_WALLET_BALANCE', '/wallet/balance');
 
 // ─── Verification Costs ────────────────────────────────────────────
 define('NIN_COST',         100.00);
