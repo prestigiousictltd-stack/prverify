@@ -55,12 +55,14 @@ if (function_exists('getRandaVerifyWalletBalance')) {
     } else {
         $randaWallet = getRandaVerifyWalletBalance($forceRefresh);
         if ($randaWallet['status'] === 'success') {
+            error_log('WALLET RAW: ' . json_encode($randaWallet['data']));
             $_SESSION[$cacheKey] = ['ts' => time(), 'result' => $randaWallet];
         }
     }
 
     // Extract a numeric balance — the exact key is confirmed in Step 4
     if ($randaWallet['status'] === 'success') {
+        error_log('WALLET RAW: ' . json_encode($randaWallet['data']));
         $d = $randaWallet['data'];
         $randaBalance  = $d['balance']
                       ?? $d['wallet_balance']
