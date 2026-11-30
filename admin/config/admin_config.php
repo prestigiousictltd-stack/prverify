@@ -42,7 +42,7 @@ function requireAdminLogin() {
 // Function to log admin activity
 function logAdminActivity($admin_id, $action, $description = null) {
     try {
-        $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME, DB_PORT);
+        $conn = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
         $ip = $_SERVER['REMOTE_ADDR'];
         $stmt = $conn->prepare("INSERT INTO admin_activity_log (admin_id, action, description, ip_address) VALUES (?, ?, ?, ?)");
         $stmt->bind_param("isss", $admin_id, $action, $description, $ip);
