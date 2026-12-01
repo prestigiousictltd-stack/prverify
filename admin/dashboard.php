@@ -80,12 +80,13 @@ if (function_exists('getRandaVerifyWalletBalance')) {
 // TEMPORARY DEBUG — remove this whole block once done
 // ═══════════════════════════════════════════════════════════════
 $__debug_wallet = [
-    'status'   => $randaWallet['status']       ?? 'not called',
-    'message'  => $randaWallet['message']      ?? null,
-    'http_code'=> $randaWallet['http_code']    ?? null,
-    'raw'      => $randaWallet['data']         ?? null,
-    'extracted_balance'  => $randaBalance,
-    'extracted_currency' => $randaCurrency,
+    'status'        => $randaWallet['status']       ?? 'not called',
+    'message'       => $randaWallet['message']      ?? null,
+    'http_code'     => $randaWallet['http_code']    ?? null,
+    'request_url'   => $randaWallet['request_url'] ?? null,
+    'json_error'    => $randaWallet['json_error']   ?? null,
+    'raw_body'      => $randaWallet['raw_body']     ?? null,
+    'extracted_balance' => $randaBalance,
 ];
 // ═══════════════════════════════════════════════════════════════
 // ─────────────────────────────────────────────────────────────────────
@@ -456,6 +457,14 @@ $conn->close();
             <td style="padding:4px 0;"><strong>extracted_currency</strong></td>
             <td><?= htmlspecialchars($__debug_wallet['extracted_currency']) ?></td>
         </tr>
+        <tr>
+    <td style="padding:4px 0;"><strong>request_url</strong></td>
+    <td><?= htmlspecialchars($__debug_wallet['request_url'] ?? '—') ?></td>
+</tr>
+<tr>
+    <td style="padding:4px 0;"><strong>json_error</strong></td>
+    <td><?= htmlspecialchars($__debug_wallet['json_error'] ?? '—') ?></td>
+</tr>
     </table>
 
     <div style="font-weight:700; margin-bottom:6px;">Full raw response:</div>
@@ -470,10 +479,11 @@ $conn->close();
         margin:0;
         max-height:400px;
     "><?= htmlspecialchars(
-        json_encode(
-            $__debug_wallet['raw'],
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
-        )
+       $__debug_wallet['raw_body'] === null
+    ? '(null)'
+    : (is_string($__debug_wallet['raw_body'])
+        ? $__debug_wallet['raw_body']
+        : json_encode($__debug_wallet['raw_body'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))
     ) ?></pre>
 </div>
 <!-- END TEMPORARY DEBUG -->
