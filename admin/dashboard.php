@@ -64,14 +64,16 @@ if (function_exists('getRandaVerifyWalletBalance')) {
     if ($randaWallet['status'] === 'success') {
         error_log('WALLET RAW: ' . json_encode($randaWallet['data']));
         $d = $randaWallet['data'];
-        $randaBalance  = $d['balance']
-                      ?? $d['wallet_balance']
-                      ?? $d['units']
-                      ?? $d['data']['balance']
-                      ?? null;
-        $randaCurrency = $d['currency']
-                      ?? $d['data']['currency']
-                      ?? 'NGN';
+
+    // Portal returns units, not currency. "validation_units" is the
+    // spendable figure — equals org wallet for admins, personal
+    // allocation for team members.
+    $randaBalance  = $d['validation_units']
+                  ?? $d['units_balance']
+                  ?? $d['org_wallet_units']
+                  ?? null;
+
+    $randaCurrency = 'units';   // not NGN — these are verification credits
     }
 }
 // ═══════════════════════════════════════════════════════════════
