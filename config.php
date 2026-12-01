@@ -27,6 +27,7 @@ define('PAYSTACK_CALLBACK_URL', APP_URL . '/payment_callback.php');
 
 // ─── RandaVerify API Config ────────────────────────────────────────
 define('RANDAVERIFY_BASE_URL', 'https://api.randaverify.com/v1');
+define('RANDAVERIFY_PORTAL_URL', 'https://prverify-production.up.railway.app');
 define('RANDAVERIFY_ADMIN_USER', getenv('RANDAVERIFY_ADMIN_USER') ?: '');
 define('RANDAVERIFY_ADMIN_PASS', getenv('RANDAVERIFY_ADMIN_PASS') ?: '');
 
@@ -410,57 +411,55 @@ function mask_nin(?string $nin, int $keep = 0, int $trail = 4): string
 }
 
 /**
- * Fetch the RandaVerify provider wallet balance.
- * Reuses the existing token cache; auto-refreshes on 401.
- *
- * @param bool $forceRefresh  Force a fresh login instead of using the cached token.
- * @return array{status:string, message?:string, data?:array, http_code?:int}
+ * Call the self-hosted portal's wallet endpoint.
+ * Auth token is the same upstream token obtained via getRandaVerifyToken().
  */
 function getRandaVerifyWalletBalance($forceRefresh = false) {
     $tokenResult = getRandaVerifyToken($forceRefresh);
 
-    // First-login: password change still pending on the provider side
     if ($tokenResult['status'] === 'require_password_change') {
         return [
             'status'  => 'require_password_change',
             'message' => 'RandaVerify admin password must be changed first.',
         ];
     }
-
     if ($tokenResult['status'] !== 'success') {
         return ['status' => 'error', 'message' => $tokenResult['message']];
     }
 
-    // The API expects an empty JSON object {} — not an array []
-    $payload = new stdClass();
+    $url = rtrim(RANDAVERIFY_PORTAL_URL, '/') . '/api/wallet/balance';
 
-    $response = _doRandaApiCall(
-        RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
-        $payload,
-        $tokenResult['token']
-    );
+    $ch = _randaCurlBase($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST       => true,
+        CURLOPT_POSTFIELDS => '{}',                    // portal ignores body, but must be present
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'Accept: application/json',
+            'Authorization: Bearer ' . $tokenResult['token'],
+        ],
+    ]);
 
-    // Token expired mid-session → refresh once and retry
-    if (($response['http_code'] ?? 0) === 401) {
-        $refresh = getRandaVerifyToken(true);
-        if ($refresh['status'] === 'success') {
-            $response = _doRandaApiCall(
-                RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
-                $payload,
-                $refresh['token']
-            );
-        } else {
-            return ['status' => 'error', 'message' => 'Token refresh failed: ' . $refresh['message']];
-        }
+    $response = curl_exec($ch);
+    $curlErr  = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($curlErr) {
+        return ['status' => 'error', 'message' => 'cURL error: ' . $curlErr];
     }
 
-    if (isset($response['error'])) {
-        return [
-            'status'    => 'error',
-            'http_code' => $response['http_code'] ?? 0,
-            'message'   => $response['detail'] ?? 'Failed to fetch wallet balance.',
-        ];
+    $decoded = json_decode($response, true);
+
+    if ($httpCode === 200 && isset($decoded['data'])) {
+        return ['status' => 'success', 'data' => $decoded['data']];
     }
 
-    return ['status' => 'success', 'data' => $response];
+    return [
+        'status'    => 'error',
+        'http_code' => $httpCode,
+        'message'   => $decoded['detail']
+                    ?? $decoded['message']
+                    ?? ('HTTP ' . $httpCode . ' from portal'),
+    ];
 }
