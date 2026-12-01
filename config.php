@@ -410,18 +410,11 @@ function mask_nin(?string $nin, int $keep = 0, int $trail = 4): string
          . substr($nin, -$trail);
 }
 
-/**
- * Call the self-hosted portal's wallet endpoint.
- * Auth token is the same upstream token obtained via getRandaVerifyToken().
- */
 function getRandaVerifyWalletBalance($forceRefresh = false) {
     $tokenResult = getRandaVerifyToken($forceRefresh);
 
     if ($tokenResult['status'] === 'require_password_change') {
-        return [
-            'status'  => 'require_password_change',
-            'message' => 'RandaVerify admin password must be changed first.',
-        ];
+        return ['status' => 'require_password_change', 'message' => 'RandaVerify admin password must be changed first.'];
     }
     if ($tokenResult['status'] !== 'success') {
         return ['status' => 'error', 'message' => $tokenResult['message']];
@@ -432,7 +425,7 @@ function getRandaVerifyWalletBalance($forceRefresh = false) {
     $ch = _randaCurlBase($url);
     curl_setopt_array($ch, [
         CURLOPT_POST       => true,
-        CURLOPT_POSTFIELDS => '{}',                    // portal ignores body, but must be present
+        CURLOPT_POSTFIELDS => '{}',
         CURLOPT_HTTPHEADER => [
             'Content-Type: application/json',
             'Accept: application/json',
@@ -446,20 +439,35 @@ function getRandaVerifyWalletBalance($forceRefresh = false) {
     curl_close($ch);
 
     if ($curlErr) {
-        return ['status' => 'error', 'message' => 'cURL error: ' . $curlErr];
+        return [
+            'status'      => 'error',
+            'message'     => 'cURL error: ' . $curlErr,
+            'request_url' => $url,
+            'raw_body'    => $response,
+        ];
     }
 
-    $decoded = json_decode($response, true);
+    $decoded    = json_decode($response, true);
+    $jsonError  = json_last_error_msg();
+    $isJson     = json_last_error() === JSON_ERROR_NONE;
 
-    if ($httpCode === 200 && isset($decoded['data'])) {
-        return ['status' => 'success', 'data' => $decoded['data']];
+    if ($httpCode === 200 && $isJson && isset($decoded['data'])) {
+        return [
+            'status'      => 'success',
+            'data'        => $decoded['data'],
+            'raw_body'    => $response,
+            'request_url' => $url,
+        ];
     }
 
     return [
-        'status'    => 'error',
-        'http_code' => $httpCode,
-        'message'   => $decoded['detail']
-                    ?? $decoded['message']
-                    ?? ('HTTP ' . $httpCode . ' from portal'),
+        'status'      => 'error',
+        'http_code'   => $httpCode,
+        'message'     => ($isJson && is_array($decoded))
+                            ? ($decoded['detail'] ?? $decoded['message'] ?? 'HTTP ' . $httpCode . ' — 200 but no "data" key')
+                            : ('HTTP ' . $httpCode . ' — body is not valid JSON (' . $jsonError . ')'),
+        'raw_body'    => $response,
+        'request_url' => $url,
+        'json_error'  => $jsonError,
     ];
 }
