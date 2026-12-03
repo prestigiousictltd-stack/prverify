@@ -27,7 +27,7 @@ define('PAYSTACK_CALLBACK_URL', APP_URL . '/payment_callback.php');
 
 // ─── RandaVerify API Config ────────────────────────────────────────
 define('RANDAVERIFY_BASE_URL', 'https://api.randaverify.com/v1');
-define('RANDAVERIFY_PORTAL_URL', 'https://api.randaverify.com/v1/me');
+
 define('RANDAVERIFY_ADMIN_USER', getenv('RANDAVERIFY_ADMIN_USER') ?: '');
 define('RANDAVERIFY_ADMIN_PASS', getenv('RANDAVERIFY_ADMIN_PASS') ?: '');
 
@@ -37,7 +37,7 @@ define('RANDAVERIFY_ENDPOINT_PHONE', '/verify-nin/phone');
 define('RANDAVERIFY_ENDPOINT_DEMO',  '/verify-nin/demography');
 define('RANDAVERIFY_ENDPOINT_LOGIN', '/login');
 define('RANDAVERIFY_ENDPOINT_CHPWD', '/change-password');
-define('RANDAVERIFY_ENDPOINT_WALLET_BALANCE', '/me');
+define('RANDAVERIFY_ENDPOINT_WALLET', '/wallet');
 
 // ─── Verification Costs ────────────────────────────────────────────
 define('NIN_COST',         100.00);
@@ -412,58 +412,50 @@ function mask_nin(?string $nin, int $keep = 0, int $trail = 4): string
 
 
 
-/**
- * Fetch the RandaVerify provider wallet balance.
- * Reuses the existing token cache; auto-refreshes on 401.
- *
- * @param bool $forceRefresh  Force a fresh login instead of using the cached token.
- * @return array{status:string, message?:string, data?:array, http_code?:int}
- */
 function getRandaVerifyWalletBalance($forceRefresh = false) {
     $tokenResult = getRandaVerifyToken($forceRefresh);
 
-    // First-login: password change still pending on the provider side
     if ($tokenResult['status'] === 'require_password_change') {
-        return [
-            'status'  => 'require_password_change',
-            'message' => 'RandaVerify admin password must be changed first.',
-        ];
+        return ['status' => 'require_password_change', 'message' => 'Password change required.'];
     }
-
     if ($tokenResult['status'] !== 'success') {
         return ['status' => 'error', 'message' => $tokenResult['message']];
     }
 
-    // The API expects an empty JSON object {} — not an array []
-    $payload = new stdClass();
+    $url = RANDAVERIFY_BASE_URL . RANDAVERIFY_ENDPOINT_WALLET;
 
-    $response = _doRandaApiCall(
-        RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
-        $payload,
-        $tokenResult['token']
-    );
+    $ch = _randaCurlBase($url);
+    curl_setopt($ch, CURLOPT_HTTPGET, true);   // GET, not POST
+    curl_setopt($ch, CURLOPT_HTTPHEADER, [
+        'Accept: application/json',
+        'Authorization: Bearer ' . $tokenResult['token'],
+    ]);
 
-    // Token expired mid-session → refresh once and retry
-    if (($response['http_code'] ?? 0) === 401) {
-        $refresh = getRandaVerifyToken(true);
-        if ($refresh['status'] === 'success') {
-            $response = _doRandaApiCall(
-                RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
-                $payload,
-                $refresh['token']
-            );
-        } else {
-            return ['status' => 'error', 'message' => 'Token refresh failed: ' . $refresh['message']];
-        }
+    $response = curl_exec($ch);
+    $curlErr  = curl_error($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($curlErr) {
+        return ['status' => 'error', 'message' => 'cURL: ' . $curlErr, 'raw_body' => $response, 'request_url' => $url];
     }
 
-    if (isset($response['error'])) {
-        return [
-            'status'    => 'error',
-            'http_code' => $response['http_code'] ?? 0,
-            'message'   => $response['detail'] ?? 'Failed to fetch wallet balance.',
-        ];
+    $decoded = json_decode($response, true);
+    $isJson  = json_last_error() === JSON_ERROR_NONE;
+
+    // Success — flat {"balance_units": N}
+    if ($httpCode === 200 && $isJson && isset($decoded['balance_units'])) {
+        return ['status' => 'success', 'data' => $decoded, 'raw_body' => $response, 'request_url' => $url];
     }
 
-    return ['status' => 'success', 'data' => $response];
+    // Explicit status codes per the docs
+    $msg = match ($httpCode) {
+        403     => 'Token lacks VIEW_WALLET permission.',
+        402     => 'Subscription expired (Hosted Affiliate only — should not apply to Self-Hosted).',
+        default => $isJson
+                    ? ($decoded['detail'] ?? $decoded['message'] ?? 'HTTP ' . $httpCode)
+                    : 'HTTP ' . $httpCode . ' — body not JSON',
+    };
+
+    return ['status' => 'error', 'http_code' => $httpCode, 'message' => $msg, 'raw_body' => $response, 'request_url' => $url];
 }
