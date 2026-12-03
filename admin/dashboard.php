@@ -39,7 +39,7 @@ $recent_users = $conn->query("
 // ─── RandaVerify Provider Wallet Balance ─────────────────────────────
 $randaWallet   = null;
 $randaBalance  = null;
-$randaCurrency = 'NGN';
+
 
 if (function_exists('getRandaVerifyWalletBalance')) {
     $forceRefresh = isset($_GET['refresh_wallet']) && $_GET['refresh_wallet'] === '1';
@@ -453,10 +453,7 @@ $conn->close();
                     : htmlspecialchars(var_export($__debug_wallet['extracted_balance'], true)) ?>
             </td>
         </tr>
-        <tr>
-            <td style="padding:4px 0;"><strong>extracted_currency</strong></td>
-            <td><?= htmlspecialchars($__debug_wallet['extracted_currency']) ?></td>
-        </tr>
+       
         <tr>
     <td style="padding:4px 0;"><strong>request_url</strong></td>
     <td><?= htmlspecialchars($__debug_wallet['request_url'] ?? '—') ?></td>
