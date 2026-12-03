@@ -39,7 +39,7 @@ $recent_users = $conn->query("
 // ─── RandaVerify Provider Wallet Balance ─────────────────────────────
 $randaWallet   = null;
 $randaBalance  = null;
-
+$randaCurrency = 'units';   // /v1/wallet returns unit credits, not NGN
 
 if (function_exists('getRandaVerifyWalletBalance')) {
     $forceRefresh = isset($_GET['refresh_wallet']) && $_GET['refresh_wallet'] === '1';
@@ -55,40 +55,30 @@ if (function_exists('getRandaVerifyWalletBalance')) {
     } else {
         $randaWallet = getRandaVerifyWalletBalance($forceRefresh);
         if ($randaWallet['status'] === 'success') {
-            error_log('WALLET RAW: ' . json_encode($randaWallet['data']));
             $_SESSION[$cacheKey] = ['ts' => time(), 'result' => $randaWallet];
         }
     }
 
-    // Extract a numeric balance — the exact key is confirmed in Step 4
+    // GET /v1/wallet returns a flat payload: {"balance_units": 57611}
     if ($randaWallet['status'] === 'success') {
-        error_log('WALLET RAW: ' . json_encode($randaWallet['data']));
-        $d = $randaWallet['data'];
-
-    // Portal returns units, not currency. "validation_units" is the
-    // spendable figure — equals org wallet for admins, personal
-    // allocation for team members.
-    $randaBalance  = $d['validation_units']
-                  ?? $d['units_balance']
-                  ?? $d['org_wallet_units']
-                  ?? null;
-
-    $randaCurrency = 'units';   // not NGN — these are verification credits
+        $randaBalance = $randaWallet['data']['balance_units'] ?? null;
     }
 }
+
 // ═══════════════════════════════════════════════════════════════
 // TEMPORARY DEBUG — remove this whole block once done
 // ═══════════════════════════════════════════════════════════════
 $__debug_wallet = [
-    'status'        => $randaWallet['status']       ?? 'not called',
-    'message'       => $randaWallet['message']      ?? null,
-    'http_code'     => $randaWallet['http_code']    ?? null,
-    'request_url'   => $randaWallet['request_url'] ?? null,
-    'json_error'    => $randaWallet['json_error']   ?? null,
-    'raw_body'      => $randaWallet['raw_body']     ?? null,
+    'status'            => $randaWallet['status']       ?? 'not called',
+    'message'           => $randaWallet['message']      ?? null,
+    'http_code'         => $randaWallet['http_code']    ?? null,
+    'request_url'       => $randaWallet['request_url']  ?? null,
+    'json_error'        => $randaWallet['json_error']   ?? null,
+    'raw_body'          => $randaWallet['raw_body']     ?? null,
     'extracted_balance' => $randaBalance,
 ];
 // ═══════════════════════════════════════════════════════════════
+
 // ─────────────────────────────────────────────────────────────────────
 
 $conn->close();
