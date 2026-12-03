@@ -8,11 +8,11 @@ define('DB_USER', getenv('MYSQL_USER') ?: 'root');
 define('DB_PASS', getenv('MYSQL_PASSWORD') ?: '');
 define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');
 define('DB_PORT', getenv('MYSQL_PORT') ?: 3306);
-
-define('DB_HOST', getenv('MYSQL_HOST') ?: 'localhost');
-define('DB_USER', getenv('MYSQL_USER') ?: 'root');
+*/
+define('DB_HOST', getenv('MYSQL_HOST') ?: '');
+define('DB_USER', getenv('MYSQL_USER') ?: '');
 define('DB_PASS', getenv('MYSQL_PASSWORD') ?: '');
-define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');*/
+define('DB_NAME', getenv('MYSQL_DATABASE') ?: '');
 
 
 // ─── App Config ────────────────────────────────────────────────────
