@@ -7,16 +7,16 @@ define('DB_HOST', getenv('MYSQL_HOST') ?: 'localhost');
 define('DB_USER', getenv('MYSQL_USER') ?: 'root');
 define('DB_PASS', getenv('MYSQL_PASSWORD') ?: '');
 define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');
-define('DB_PORT', getenv('MYSQL_PORT') ?: 3306);*/
+define('DB_PORT', getenv('MYSQL_PORT') ?: 3306);
 
 define('DB_HOST', getenv('MYSQL_HOST') ?: 'localhost');
 define('DB_USER', getenv('MYSQL_USER') ?: 'root');
 define('DB_PASS', getenv('MYSQL_PASSWORD') ?: '');
-define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');
+define('DB_NAME', getenv('MYSQL_DATABASE') ?: 'murna_foundation');*/
 
 
 // ─── App Config ────────────────────────────────────────────────────
-define('APP_NAME', 'Murna Foundation NIN Portal');
+define('APP_NAME', 'Pverify NIN Portal');
 $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https://' : 'http://';
 define('APP_URL', getenv('APP_URL') ?: $protocol . $_SERVER['HTTP_HOST']);
 
@@ -27,7 +27,7 @@ define('PAYSTACK_CALLBACK_URL', APP_URL . '/payment_callback.php');
 
 // ─── RandaVerify API Config ────────────────────────────────────────
 define('RANDAVERIFY_BASE_URL', 'https://api.randaverify.com/v1');
-define('RANDAVERIFY_PORTAL_URL', 'https://prverify-production.up.railway.app');
+define('RANDAVERIFY_PORTAL_URL', 'https://api.randaverify.com/v1/me');
 define('RANDAVERIFY_ADMIN_USER', getenv('RANDAVERIFY_ADMIN_USER') ?: '');
 define('RANDAVERIFY_ADMIN_PASS', getenv('RANDAVERIFY_ADMIN_PASS') ?: '');
 
@@ -410,64 +410,60 @@ function mask_nin(?string $nin, int $keep = 0, int $trail = 4): string
          . substr($nin, -$trail);
 }
 
+
+
+/**
+ * Fetch the RandaVerify provider wallet balance.
+ * Reuses the existing token cache; auto-refreshes on 401.
+ *
+ * @param bool $forceRefresh  Force a fresh login instead of using the cached token.
+ * @return array{status:string, message?:string, data?:array, http_code?:int}
+ */
 function getRandaVerifyWalletBalance($forceRefresh = false) {
     $tokenResult = getRandaVerifyToken($forceRefresh);
 
+    // First-login: password change still pending on the provider side
     if ($tokenResult['status'] === 'require_password_change') {
-        return ['status' => 'require_password_change', 'message' => 'RandaVerify admin password must be changed first.'];
+        return [
+            'status'  => 'require_password_change',
+            'message' => 'RandaVerify admin password must be changed first.',
+        ];
     }
+
     if ($tokenResult['status'] !== 'success') {
         return ['status' => 'error', 'message' => $tokenResult['message']];
     }
 
-    $url = rtrim(RANDAVERIFY_PORTAL_URL, '/') . '/api/wallet/balance';
+    // The API expects an empty JSON object {} — not an array []
+    $payload = new stdClass();
 
-    $ch = _randaCurlBase($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST       => true,
-        CURLOPT_POSTFIELDS => '{}',
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/json',
-            'Accept: application/json',
-            'Authorization: Bearer ' . $tokenResult['token'],
-        ],
-    ]);
+    $response = _doRandaApiCall(
+        RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
+        $payload,
+        $tokenResult['token']
+    );
 
-    $response = curl_exec($ch);
-    $curlErr  = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // Token expired mid-session → refresh once and retry
+    if (($response['http_code'] ?? 0) === 401) {
+        $refresh = getRandaVerifyToken(true);
+        if ($refresh['status'] === 'success') {
+            $response = _doRandaApiCall(
+                RANDAVERIFY_ENDPOINT_WALLET_BALANCE,
+                $payload,
+                $refresh['token']
+            );
+        } else {
+            return ['status' => 'error', 'message' => 'Token refresh failed: ' . $refresh['message']];
+        }
+    }
 
-    if ($curlErr) {
+    if (isset($response['error'])) {
         return [
-            'status'      => 'error',
-            'message'     => 'cURL error: ' . $curlErr,
-            'request_url' => $url,
-            'raw_body'    => $response,
+            'status'    => 'error',
+            'http_code' => $response['http_code'] ?? 0,
+            'message'   => $response['detail'] ?? 'Failed to fetch wallet balance.',
         ];
     }
 
-    $decoded    = json_decode($response, true);
-    $jsonError  = json_last_error_msg();
-    $isJson     = json_last_error() === JSON_ERROR_NONE;
-
-    if ($httpCode === 200 && $isJson && isset($decoded['data'])) {
-        return [
-            'status'      => 'success',
-            'data'        => $decoded['data'],
-            'raw_body'    => $response,
-            'request_url' => $url,
-        ];
-    }
-
-    return [
-        'status'      => 'error',
-        'http_code'   => $httpCode,
-        'message'     => ($isJson && is_array($decoded))
-                            ? ($decoded['detail'] ?? $decoded['message'] ?? 'HTTP ' . $httpCode . ' — 200 but no "data" key')
-                            : ('HTTP ' . $httpCode . ' — body is not valid JSON (' . $jsonError . ')'),
-        'raw_body'    => $response,
-        'request_url' => $url,
-        'json_error'  => $jsonError,
-    ];
+    return ['status' => 'success', 'data' => $response];
 }
