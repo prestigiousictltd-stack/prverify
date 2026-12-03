@@ -387,7 +387,7 @@ $conn->close();
     </a>
 </div>
 
-<?php endif; ?>
+
                     
                     <!-- Charts -->
                     <div class="row mt-4">
