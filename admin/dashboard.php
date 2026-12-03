@@ -65,21 +65,7 @@ if (function_exists('getRandaVerifyWalletBalance')) {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════
-// TEMPORARY DEBUG — remove this whole block once done
-// ═══════════════════════════════════════════════════════════════
-$__debug_wallet = [
-    'status'            => $randaWallet['status']       ?? 'not called',
-    'message'           => $randaWallet['message']      ?? null,
-    'http_code'         => $randaWallet['http_code']    ?? null,
-    'request_url'       => $randaWallet['request_url']  ?? null,
-    'json_error'        => $randaWallet['json_error']   ?? null,
-    'raw_body'          => $randaWallet['raw_body']     ?? null,
-    'extracted_balance' => $randaBalance,
-];
-// ═══════════════════════════════════════════════════════════════
 
-// ─────────────────────────────────────────────────────────────────────
 
 $conn->close();
 ?>
@@ -400,80 +386,7 @@ $conn->close();
         <i class="fas fa-sync-alt"></i>&nbsp; Refresh Balance
     </a>
 </div>
-<!-- ──────────────────────────────────────────────────────────────── -->
-<?php if (isset($__debug_wallet)): ?>
-<!-- TEMPORARY DEBUG — remove this block once done -->
-<div style="
-    background:#fffbe6;
-    border:2px dashed #d4a017;
-    border-radius:10px;
-    padding:18px 22px;
-    margin:0 0 24px;
-    font-family: monospace;
-    font-size:13px;
-    color:#0a1a2f;
-    box-shadow:0 4px 12px rgba(0,0,0,0.08);
-">
-    <div style="font-weight:700; color:#92400e; margin-bottom:10px; font-size:14px;">
-        🔧 TEMP DEBUG — RandaVerify Wallet Response
-    </div>
 
-    <table style="width:100%; border-collapse:collapse; margin-bottom:12px;">
-        <tr>
-            <td style="padding:4px 0; width:180px;"><strong>status</strong></td>
-            <td><?= htmlspecialchars($__debug_wallet['status']) ?></td>
-        </tr>
-        <?php if ($__debug_wallet['http_code'] !== null): ?>
-        <tr>
-            <td style="padding:4px 0;"><strong>http_code</strong></td>
-            <td><?= (int)$__debug_wallet['http_code'] ?></td>
-        </tr>
-        <?php endif; ?>
-        <?php if ($__debug_wallet['message'] !== null): ?>
-        <tr>
-            <td style="padding:4px 0;"><strong>message</strong></td>
-            <td style="color:#991b1b;"><?= htmlspecialchars($__debug_wallet['message']) ?></td>
-        </tr>
-        <?php endif; ?>
-        <tr>
-            <td style="padding:4px 0;"><strong>extracted_balance</strong></td>
-            <td>
-                <?= $__debug_wallet['extracted_balance'] === null
-                    ? '<span style="color:#991b1b;">null — no key matched</span>'
-                    : htmlspecialchars(var_export($__debug_wallet['extracted_balance'], true)) ?>
-            </td>
-        </tr>
-       
-        <tr>
-    <td style="padding:4px 0;"><strong>request_url</strong></td>
-    <td><?= htmlspecialchars($__debug_wallet['request_url'] ?? '—') ?></td>
-</tr>
-<tr>
-    <td style="padding:4px 0;"><strong>json_error</strong></td>
-    <td><?= htmlspecialchars($__debug_wallet['json_error'] ?? '—') ?></td>
-</tr>
-    </table>
-
-    <div style="font-weight:700; margin-bottom:6px;">Full raw response:</div>
-    <pre style="
-        background:#0a1a2f;
-        color:#d1fae5;
-        padding:14px 16px;
-        border-radius:8px;
-        overflow:auto;
-        font-size:12.5px;
-        line-height:1.5;
-        margin:0;
-        max-height:400px;
-    "><?= htmlspecialchars(
-       $__debug_wallet['raw_body'] === null
-    ? '(null)'
-    : (is_string($__debug_wallet['raw_body'])
-        ? $__debug_wallet['raw_body']
-        : json_encode($__debug_wallet['raw_body'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))
-    ) ?></pre>
-</div>
-<!-- END TEMPORARY DEBUG -->
 <?php endif; ?>
                     
                     <!-- Charts -->
